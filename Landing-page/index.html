@@ -173,6 +173,7 @@ section{padding:84px 0}
    <p class="lede rise" style="--t:.25s">MoneyLens reads your UPI spending and shows you what your bank statement never will.</p>
    <form class="form rise js-form" data-src="hero" style="--t:.45s" novalidate>
     <input type="email" name="email" placeholder="Enter your email" autocomplete="email" aria-label="Email address" required>
+    <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     <button class="btn" type="submit" data-track="cta_hero">Join the Waitlist</button>
    </form>
    <p class="micro rise" style="--t:.6s">No spam. Just one email when we launch.</p>
@@ -318,6 +319,7 @@ section{padding:84px 0}
   <p class="lede">Early waitlist members get first access — and first look at everything above.</p>
   <form class="form js-form" data-src="footer" novalidate>
    <input type="email" name="email" placeholder="Enter your email" autocomplete="email" aria-label="Email address" required>
+   <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
    <button class="btn" type="submit" data-track="cta_bottom">Join the Waitlist</button>
   </form>
   <p class="micro">No spam. Just one email when we launch.</p>
@@ -344,7 +346,13 @@ section{padding:84px 0}
 
 <script>
 /* ===== CONFIG: fill these in before launch ===== */
-const WAITLIST_ENDPOINT = "";   // e.g. your Supabase REST URL or form service. Empty = demo mode (nothing is stored).
+const WAITLIST_ENDPOINT = "https://tqunepzwhtjwacfcwwmy.supabase.co/functions/v1/waitlist";   // empty = demo mode (nothing is stored)
+
+/* Attribution: capture ad params on first load, keep for the session (survives reloads/navigation) */
+const ATTR_KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","gclid","fbclid"];
+const attr=(()=>{let s={};try{s=JSON.parse(sessionStorage.getItem("attr")||"{}")}catch(e){}
+ if(!s.landing_url){const q=new URLSearchParams(location.search);ATTR_KEYS.forEach(k=>{if(q.get(k))s[k]=q.get(k)});s.referrer=document.referrer||null;s.landing_url=location.href;try{sessionStorage.setItem("attr",JSON.stringify(s))}catch(e){}}
+ return s})();
 const CLARITY_ID = "";          // Microsoft Clarity project ID for free heatmaps and recordings.
 
 /* Heatmap + analytics hooks */
@@ -393,8 +401,10 @@ addEventListener("scroll",()=>{const h=hero.getBoundingClientRect().bottom<0,j=j
 document.querySelectorAll(".js-form").forEach(f=>f.addEventListener("submit",async e=>{
  e.preventDefault();const i=f.querySelector("input"),m=f.nextElementSibling;
  if(!i.checkValidity()){m.className="micro";m.textContent="Enter a valid email, like name@example.com.";i.focus();track("form_error",{src:f.dataset.src});return}
- const q=new URLSearchParams(location.search),body={email:i.value.trim(),source:f.dataset.src,utm_source:q.get("utm_source"),utm_medium:q.get("utm_medium"),utm_campaign:q.get("utm_campaign"),ts:new Date().toISOString()};
- try{if(WAITLIST_ENDPOINT)await fetch(WAITLIST_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const body={...attr,email:i.value.trim(),source:f.dataset.src,website:f.querySelector('[name=website]').value,language:navigator.language};
+ try{if(WAITLIST_ENDPOINT){const r=await fetch(WAITLIST_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   if(r.status===400){const j0=await r.clone().json().catch(()=>({}));if(j0.error==="disposable_email"){m.className="micro";m.textContent="Please use a permanent email address, not a temporary one.";track("form_error",{src:f.dataset.src,reason:"disposable"});return}const j=await r.json().catch(()=>({}));if(j.error==="invalid_email"){m.className="micro";m.textContent="Enter a valid email, like name@example.com.";return}}
+   if(!r.ok)throw new Error("http "+r.status)}
   m.className="micro msg";m.textContent="You're on the list. We'll email you when we launch.";f.reset();track("waitlist_signup",{src:f.dataset.src})}
  catch(err){m.className="micro";m.textContent="That didn't go through. Check your connection and try again."}
 }));
