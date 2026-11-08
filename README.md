@@ -330,4 +330,4 @@ Function logs: Supabase dashboard → Edge Functions → `waitlist` → Logs.
 
 - Never commit `.env` files, the Turnstile secret or the Supabase service-role key. `.gitignore` covers common cases, but check before you commit.
 - Don't add RLS policies that grant `anon` access to `waitlist` without a strong reason. The lockdown is intentional.
-- Keep all validation server-side. Client-side checks are only for user experience.
+- Keep all validation server-side. Client-side checks are only for user experience..
