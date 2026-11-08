@@ -162,6 +162,7 @@ section{padding:84px 0}
 @media(max-width:520px){.btn,.form input{width:100%}.more{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rise,.wd{opacity:1;transform:none;filter:none}.coin{display:none}.tx.f{background:rgba(255,181,49,.14);border-color:rgba(255,181,49,.5);color:var(--gold)}.lens{display:none}}
 </style>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
 
@@ -174,6 +175,7 @@ section{padding:84px 0}
    <form class="form rise js-form" data-src="hero" style="--t:.45s" novalidate>
     <input type="email" name="email" placeholder="Enter your email" autocomplete="email" aria-label="Email address" required>
     <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+    <div class="cf-turnstile" data-sitekey="0x4AAAAAAF4fooWyt775kzhi" data-theme="dark" data-size="flexible" style="flex-basis:100%"></div>
     <button class="btn" type="submit" data-track="cta_hero">Join the Waitlist</button>
    </form>
    <p class="micro rise" style="--t:.6s">No spam. Just one email when we launch.</p>
@@ -320,6 +322,7 @@ section{padding:84px 0}
   <form class="form js-form" data-src="footer" novalidate>
    <input type="email" name="email" placeholder="Enter your email" autocomplete="email" aria-label="Email address" required>
    <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+   <div class="cf-turnstile" data-sitekey="0x4AAAAAAF4fooWyt775kzhi" data-theme="light" data-size="flexible" style="flex-basis:100%"></div>
    <button class="btn" type="submit" data-track="cta_bottom">Join the Waitlist</button>
   </form>
   <p class="micro">No spam. Just one email when we launch.</p>
@@ -401,12 +404,20 @@ addEventListener("scroll",()=>{const h=hero.getBoundingClientRect().bottom<0,j=j
 document.querySelectorAll(".js-form").forEach(f=>f.addEventListener("submit",async e=>{
  e.preventDefault();const i=f.querySelector("input"),m=f.nextElementSibling;
  if(!i.checkValidity()){m.className="micro";m.textContent="Enter a valid email, like name@example.com.";i.focus();track("form_error",{src:f.dataset.src});return}
- const body={...attr,email:i.value.trim(),source:f.dataset.src,website:f.querySelector('[name=website]').value,language:navigator.language};
+ const tsEl=f.querySelector(".cf-turnstile"),tsInput=f.querySelector("[name=cf-turnstile-response]");
+ const token=tsInput?tsInput.value:"";
+ const fail=(txt,reason)=>{m.className="micro";m.textContent=txt;track("form_error",{src:f.dataset.src,reason})};
+ if(WAITLIST_ENDPOINT&&tsEl&&!token){fail("Please wait a moment for the security check to finish, then try again.","captcha_pending");return}
+ const body={...attr,email:i.value.trim(),source:f.dataset.src,website:f.querySelector('[name=website]').value,language:navigator.language,turnstile_token:token};
  try{if(WAITLIST_ENDPOINT){const r=await fetch(WAITLIST_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-   if(r.status===400){const j0=await r.clone().json().catch(()=>({}));if(j0.error==="disposable_email"){m.className="micro";m.textContent="Please use a permanent email address, not a temporary one.";track("form_error",{src:f.dataset.src,reason:"disposable"});return}const j=await r.json().catch(()=>({}));if(j.error==="invalid_email"){m.className="micro";m.textContent="Enter a valid email, like name@example.com.";return}}
-   if(!r.ok)throw new Error("http "+r.status)}
+   if(!r.ok){const j=await r.json().catch(()=>({}));
+    if(j.error==="disposable_email"){fail("Please use a permanent email address, not a temporary one.","disposable");return}
+    if(j.error==="invalid_email"){fail("Enter a valid email, like name@example.com.","invalid_email");return}
+    if(j.error==="captcha_failed"){fail("Security check failed. Please try again.","captcha_failed");return}
+    throw new Error("http "+r.status)}}
   m.className="micro msg";m.textContent="You're on the list. We'll email you when we launch.";f.reset();track("waitlist_signup",{src:f.dataset.src})}
- catch(err){m.className="micro";m.textContent="That didn't go through. Check your connection and try again."}
+ catch(err){fail("That didn't go through. Check your connection and try again.","network")}
+ finally{if(tsEl&&window.turnstile)try{turnstile.reset(tsEl)}catch(_){}}  /* tokens are single-use */
 }));
 </script>
 </body>
